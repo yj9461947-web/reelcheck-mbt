@@ -86,6 +86,21 @@ node reelcheck.mjs batch ROOT roster.json 1280 720 16 2
 - 镜头名必须是 1 至 48 位 ASCII 字母、数字、下划线或短横线，首位为字母或数字。禁止 Windows 设备名、仅大小写不同的同名镜头、链接目录和路径片段。镜头名要与实际目录项逐字一致。
 - 目录项上限对根目录和每个镜头目录单独计算。全批最多 60,000 个 PNG 目录项。单个目录缺失、无法访问或合计超限返回 2，避免把未完成的扫描当成交付清单。请只在自己信任且无人写入的目录上运行。
 
+## 从补渲单跳到剪辑时间
+
+渲染场次可能从第 501 帧起，剪辑却把这段放在全片第 124 帧。补第 503 帧时，剪辑师应该跳到全片第 126 帧。下面的 `origin` 表示播放器显示 `00:00:00:00` 时的全片帧号。取 100 为起点、25 fps 时，两者相差 26 帧。
+
+```moonbit
+let label = @reelcheck.relative_timecode(126, 100, 25).unwrap()
+assert_eq(label, "00:00:01:01")
+let edit_frame = @reelcheck.frame_at_timecode(label, 100, 25).unwrap()
+assert_eq(edit_frame, 126)
+```
+
+传入补渲单的 `edit.first` 或 `edit.last` 可定位缺口两端。这里按整数 24、25、30、48、50 或 60 fps 计算相对时间，保留前导负号，不在 24 小时回绕。暂不支持 23.976、29.97 等分数帧率和丢帧时间码，请勿取整代入。磁盘文件夹的扫描报告继续以准确帧号为准。
+
+遇到秒数越界、帧号超过帧率、负零、额外空格、超过标准两位的前导小时零或还原结果超出 Int32 时，逆转换返回错误。只有大于等于 100 小时时才扩展小时字段。
+
 ## 单独验证 MoonBit 核心
 
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，在仓库根目录运行以下命令。
@@ -148,10 +163,14 @@ test "cut handoff" {
 | 01 · 编号核对 | 已实现。含乱序、多份重复、负帧、端点与 2,187 组小集合穷举对照 |
 | 02 · 分镜交接 | 已实现。3,375 份三镜头排布逐帧对照，另测超大跨度和负帧 |
 | 03 · 本地工具 | 已实现。清单、目录与帧头检查，含退出码与 JSON 报告。见 [端到端测试](cli_test.mjs) |
+| 04 · 离线交接 | 已实现。批量盘点、精确前缀、中文打印页、补渲任务与阻断原因 |
+| 05 · 时间定位 | 已实现。支持六种整数帧率和可选原点。[查看往返与边界测试](timecode_test.mbt) |
 
 详细目标、场景和验收方法见 [项目申报书](PROPOSAL.md)。编号齐全只说明清单满足范围约束，无法证明画面内容正确或文件完整。
 
 ## English
+
+The library converts signed edit-frame addresses to relative timecodes and back at 24, 25, 30, 48, 50 and 60 fps. Supply the frame displayed as zero. Hours do not wrap. Fractional rates and drop-frame labels are out of scope.
 
 For compact filenames like P0001.png, pass --prefix P before frames or batch. A mismatching PNG is reported as a defect and cannot fill a gap.
 

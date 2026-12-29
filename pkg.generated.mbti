@@ -1,0 +1,119 @@
+// Generated file, DON'T EDIT IT
+package "yj9461947-web/reelcheck"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn audit_frames(Int32, Int32, Array[Int32]) -> Result[Coverage, String]
+
+pub fn audit_timeline(Int32, Int32, Array[Shot]) -> Result[Timeline, String]
+
+pub fn frame_at_timecode(String, Int32, Int32) -> Result[Int32, String]
+
+pub fn inspect_png(Bytes) -> Result[PngHeader, String]
+
+pub fn plan_repairs(Int32, Int32, Array[Shot], Int32, Int32) -> Result[Worklist, String]
+
+pub fn relative_timecode(Int32, Int32, Int32) -> Result[String, String]
+
+pub fn report_plan(String) -> String
+
+pub fn report_prefix(Bytes, Int32, Int32, Int32, Int32, Int32) -> String
+
+pub fn valid_depth(Int32, Int32) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Copies {
+  frame : Int32
+  count : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Coverage {
+  expected : Int64
+  present : Int64
+  missing : Array[Gap]
+  repeated : Array[Copies]
+  outside : Array[Int32]
+}
+pub fn Coverage::is_clean(Self) -> Bool
+pub fn Coverage::ranges(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Gap {
+  first : Int32
+  last : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Overlap {
+  a : String
+  b : String
+  edit : Gap
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Overrun {
+  id : String
+  edit : Gap
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PngHeader {
+  width : Int32
+  height : Int32
+  depth : Int32
+  color : Int32
+  interlaced : Bool
+}
+pub fn PngHeader::differences(Self, Self) -> Array[String]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Repair {
+  id : String
+  source : Gap
+  edit : Gap
+}
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct Shot {
+  id : String
+  local_first : Int32
+  local_last : Int32
+  edit_in : Int32
+  frames : Array[Int32]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ShotReport {
+  id : String
+  edit : Gap
+  coverage : Coverage
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Timeline {
+  shots : Array[ShotReport]
+  gaps : Array[Gap]
+  overlaps : Array[Overlap]
+  overruns : Array[Overrun]
+  repairs : Array[Repair]
+}
+pub fn Timeline::is_clean(Self) -> Bool
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Worklist {
+  holds : Array[String]
+  frames : Int64
+  jobs : Array[Repair]
+}
+
+// Type aliases
+
+// Traits
