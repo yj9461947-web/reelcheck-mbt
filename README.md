@@ -50,6 +50,18 @@ node reelcheck.mjs frames DIR 1 120 1280 720 16 2 0
 - 每张只读前 33 字节，验证签名、IHDR 长度、类型、CRC 与格式约束。读到的编号文件即使帧头损坏，也会计入 `coverage`，另记入 `failures`。请同时查看两处。此检查不解压像素，不验证后续块，无法发现所有截断、黑帧或重复画面。
 - Node.js 处理目录和读取。MoonBit 完成帧号、剪辑、帧头和报告判定。依据 [PNG 规范](https://www.w3.org/TR/png-3/) 和 [MoonBit 导出接口](https://docs.moonbitlang.com/en/stable/language/attributes.html)。
 
+### 一次核对多个实拍或渲染文件夹
+
+```sh
+node reelcheck.mjs batch ROOT roster.json 1280 720 16 2
+```
+
+[镜头表](roster.json)写明每个镜头占据的全片位置。`ROOT/A` 和 `ROOT/B` 是同级目录。两者分别收齐 `1.png`、`2.png` 和 `3.png` 才符合这个样例。实际文件名按单镜模式解析。删除 B 的第 2 帧副本会在 `timeline.repairs` 中指出 B 的局部 2 对应全片 104。如果 A 的某张图片位深不对，会在 `folders` 中逐文件列出。退出码同时考虑编号、剪辑和每个文件的帧头。
+
+- 使用独立的 `batch` 模式时，`frames` 必须是空数组。程序从目录取帧号，忽略未列入镜头表的其他子目录。输出按剪辑顺序排列。此模式不接受 `worklist`，请先处理帧头错误。
+- 镜头名必须是 1 至 48 位 ASCII 字母、数字、下划线或短横线，首位为字母或数字。禁止 Windows 设备名、仅大小写不同的同名镜头、链接目录和路径片段。镜头名要与实际目录项逐字一致。
+- 目录项上限对根目录和每个镜头目录单独计算。全批最多 60,000 个 PNG 目录项。单个目录缺失、无法访问或合计超限返回 2，避免把未完成的扫描当成交付清单。请只在自己信任且无人写入的目录上运行。
+
 ## 单独验证 MoonBit 核心
 
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，在仓库根目录运行以下命令。

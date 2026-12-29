@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync,
-  statSync, writeFileSync } from 'node:fs'
+  lstatSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { crc32, deflateSync } from 'node:zlib'
@@ -23,7 +23,15 @@ function run(status, ...args) {
 }
 function sandbox(t) {
   const dir = mkdtempSync(join(tmpdir(), 'reelcheck-'))
-  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const root = resolve(tmpdir())
+  t.after(() => {
+    const dest = resolve(dir)
+    assert.equal(dirname(dest), root)
+    assert.match(basename(dest), /^reelcheck-[a-zA-Z0-9]{6}$/)
+    const type = lstatSync(dest)
+    assert.ok(type.isDirectory() && !type.isSymbolicLink())
+    rmSync(dest, { recursive: true, force: true })
+  })
   return dir
 }
 
@@ -181,4 +189,81 @@ test('bounded worklist covers holes in local and edit coordinates only after app
   sample.shots[1].frames = [51,52]
   writeFileSync(file, JSON.stringify(sample))
   assert.deepEqual(run(0,'plan',file).worklist,{holds:[],frames:'0',jobs:[]})
+})
+
+function makeBatch(t) {
+  const root = sandbox(t)
+  const file = join(root, 'roster.json')
+  const data = JSON.parse(readFileSync(new URL('./roster.json', import.meta.url), 'utf8'))
+  const save = () => writeFileSync(file, JSON.stringify(data))
+  for (const id of ['A','B']) mkdirSync(join(root,id))
+  const put = (id,n,depth=16) => writeFileSync(join(root,id,n+'.png'),sample(depth))
+  save()
+  return {root,file,data,save,put,runBatch:code => run(code,'batch',root,file,'2','1','16','2')}
+}
+
+test('batch locates a single absent source, a wrong header, and an edit error independently', t => {
+  const {root,data,save,put,runBatch} = makeBatch(t)
+  for (const id of ['A','B']) for (const n of [1,3]) put(id,n)
+  put('A',2,8)
+  const r = runBatch(1)
+  assert.equal(r.inspected,5)
+  assert.deepEqual(r.folders[0].failures[0].different,['depth'])
+  assert.deepEqual(r.timeline.repairs,[{id:'B',source:{first:2,last:2},edit:{first:104,last:104}}])
+  assert.equal(r.timeline.gaps.length,0)
+  put('B',2)
+  put('A',2)
+  mkdirSync(join(root,'spare'))
+  put('spare','wrong')
+  assert.equal(runBatch(0).inspected,6)
+  data.shots[1].edit_in=102
+  data.shots.reverse()
+  save()
+  const m = runBatch(1)
+  assert.deepEqual(m.folders.map(f=>f.id),['A','B'])
+  assert.deepEqual(m.timeline.overlaps,[{a:'A',b:'B',edit:{first:102,last:102}}])
+  assert.deepEqual(m.timeline.gaps,[{first:105,last:105}])
+  assert.equal(m.timeline.repairs.length,0)
+  assert.equal(m.folders.flatMap(f=>f.failures).length,0)
+})
+
+test('batch refuses unsafe, ambiguous and missing names and pre-populated rosters', t => {
+  const {file,data,save,runBatch} = makeBatch(t)
+  for (const id of ['../A','x/A','C:fake','x\\A','.','..','aux','COM2','a','B2']) {
+    data.shots[1].id=id
+    save()
+    assert.ok(runBatch(2).error)
+  }
+  data.shots[1].id='B'
+  data.shots[1].frames=[1,2,3]
+  save()
+  assert.equal(runBatch(2).error,'roster_contains_frame_numbers')
+  data.shots[1].frames=[]
+  data.worklist={batch_size:3,max_jobs:5}
+  save()
+  assert.equal(runBatch(2).error,'roster_requires_shots_without_worklist')
+  writeFileSync(file,'{"first":1,"first":2,"last":7,"shots":[]}')
+  assert.equal(runBatch(2).error,'invalid_json')
+})
+
+test('batch refuses a symbolic link or directory junction in place of a shot', t => {
+  const {root,data,save,runBatch} = makeBatch(t)
+  const name = join(root,'C')
+  try {
+    symlinkSync(join(root,'A'),name,process.platform==='win32'?'junction':'dir')
+  } catch (err) {
+    if (err.code === 'EPERM' || err.code === 'EACCES') {
+      t.skip('The OS prevents this test from creating its temporary link')
+      return
+    }
+    throw err
+  }
+  try {
+    data.shots[1].id='C'
+    save()
+    assert.equal(runBatch(2).error,'missing_or_linked_shot')
+  } finally {
+    assert.ok(lstatSync(name).isSymbolicLink())
+    unlinkSync(name)
+  }
 })
