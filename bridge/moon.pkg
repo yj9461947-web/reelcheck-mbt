@@ -1,0 +1,9 @@
+pkgtype(kind: "foreign_library")
+
+import {
+  "yj9461947-web/reelcheck",
+}
+
+options(
+  link: { "js": { "format": "esm" } },
+)
