@@ -25,6 +25,17 @@ node reelcheck.mjs plan handoff.json
 
 清单为 UTF-8 JSON。根对象必须包含 `first`、`last`、`shots`，另可指定 `worklist`。每个镜头只允许 `id`、`local_first`、`local_last`、`edit_in`、`frames`。镜头的五个字段都必须提供。帧号为有符号 32 位整数，`expected` 和 `present` 在输出中是十进制字符串。命令行限制为 4 MiB、256 个镜头、总计 200,000 个帧号，每个镜头名最多 128 个 UTF-16 代码单元。
 
+### 给剪辑和渲染员的离线交接单
+
+```sh
+node reelcheck.mjs --html demo > cut.html
+node reelcheck.mjs --html plan pickup.json > pickup.html
+```
+
+在 demo、plan、frames 或 batch 前面加 `--html`。终端输出一个包含时间线和问题表格的中文 HTML 文件，仍沿用 0、1、2 三种退出码。演示和补渲样例均故意返回 1。使用能原样保存 UTF-8 的终端重定向，如 cmd、PowerShell 7.4 或 Bash。不需浏览器扩展，打开后可打印为 PDF。页面不含脚本或联网资源。
+
+时间线上的横条表示剪辑位置。相交和未分配的区间另列，逐帧交付问题可按镜头定位。待处理的编号争议会阻止生成补渲批次。时间线最多画 18 个镜头、每行最多 120 段，明细表各限 120 行，超限有提示。超长片段和重叠特别多时用默认 JSON 获取精确全量记录。报告会含镜头名和文件名，分享前请先检查。
+
 ### 怎样把缺口交给渲染员
 
 运行 `node reelcheck.mjs plan pickup.json`。[示例](pickup.json)中 A 镜在预卷段缺 −2 到 0，B 镜缺 51 和 52。清单顶层的可选 `"worklist": {"batch_size":2,"max_jobs":3}` 要求一批至多两帧。输出 3 批共 5 帧。每批均带镜头名、源帧和对应的全片位置。缺口仍在，故退出码仍为 1。检查程序不调用渲染器。
@@ -128,6 +139,8 @@ test "cut handoff" {
 详细目标、场景和验收方法见 [项目申报书](PROPOSAL.md)。编号齐全只说明清单满足范围约束，无法证明画面内容正确或文件完整。
 
 ## English
+
+Prefix any CLI subcommand with `--html` to produce a printable, offline Chinese report instead of JSON. Exit codes are unchanged. Tables disclose display truncation. Keep filenames private.
 
 Offline render-sequence preflight in MoonBit. Audit per-shot files and editorial continuity independently. Identify overlapping takes, unassigned slots, cut overruns and exact source-to-edit repair ranges, without allocating a dense timeline. Run `moon test --target wasm-gc` to check the examples, signed endpoints and an exhaustive small-domain oracle.
 

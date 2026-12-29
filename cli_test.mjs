@@ -267,3 +267,75 @@ test('batch refuses a symbolic link or directory junction in place of a shot', t
     unlinkSync(name)
   }
 })
+
+function sheet(status,...args) {
+  const p=spawnSync(process.execPath,[cli,'--html',...args],{encoding:'utf8',cwd:tmpdir(),timeout:10000})
+  assert.equal(p.error,undefined)
+  assert.equal(p.status,status,p.stderr)
+  assert.equal(p.stderr,'')
+  assert.match(p.stdout,/^<!doctype html>/)
+  assert.match(p.stdout,/default-src 'none'/)
+  assert.match(p.stdout,new RegExp('退出码 '+status))
+  assert.doesNotMatch(p.stdout,/<(?:script|iframe|img|link|object|base|form|a)\b/i)
+  return p.stdout
+}
+
+test('offline sheet has explicit cut conflicts, jobs and errors', t=>{
+  const demo=sheet(1,'demo')
+  assert.ok(demo.includes('镜头重叠 · 1')&&demo.includes('剪辑空档 · 1'))
+  assert.ok(demo.includes('102')&&demo.includes('105'))
+  const pickup=sheet(1,'plan',join(dirname(cli),'pickup.json'))
+  assert.match(pickup,/补渲批次 · 3/)
+  assert.match(pickup,/计划补渲 5 帧/)
+  assert.match(pickup,/-2 – -1/)
+  const root=sandbox(t)
+  const stopped=sheet(2,'plan',join(root,'never.json'))
+  assert.match(stopped,/unreadable_manifest/)
+  assert.ok(!stopped.includes(root))
+  writeFileSync(join(root,'1.png'),sample())
+  const passed=sheet(0,...frameArgs(root,1,1))
+  assert.match(passed,/核对通过/)
+  assert.match(passed,/未解码像素/)
+  writeFileSync(join(root,'2.png'),sample(8))
+  assert.match(sheet(1,...frameArgs(root,1,2)),/2\.png/)
+})
+
+test('shot labels are inert and hostile markup never escapes the table', t=>{
+  const root=sandbox(t), path=join(root,'labels.json')
+  const id='A</bdi><script>x()</script>&"\u202e'
+  const shot={id,local_first:10,local_last:10,edit_in:1,frames:[10,10]}
+  writeFileSync(path,JSON.stringify({first:1,last:1,shots:[shot],
+    worklist:{batch_size:5,max_jobs:10}}))
+  const page=sheet(1,'plan',path)
+  assert.ok(page.includes('&lt;script&gt;')&&page.includes('&amp;&quot;'))
+  assert.ok(page.includes('\\u202e')&&!page.includes('\u202e'))
+  assert.ok(page.includes('暂缓补渲')&&!page.includes('补渲批次 · '))
+  assert.equal(run(1,'plan',path).timeline.shots[0].id,id)
+})
+
+test('bounded tables disclose all truncation and exact large counts',t=>{
+  const root=sandbox(t), path=join(root,'large.json')
+  const shot={id:'long',local_first:-2147483648,local_last:2147483647,
+    edit_in:-2147483648,frames:Array.from({length:122},(_,i)=>2*i)}
+  writeFileSync(path,JSON.stringify({first:-2147483648,last:2147483647,shots:[shot]}))
+  const page=sheet(1,'plan',path)
+  assert.match(page,/4294967296/)
+  assert.match(page,/4294967174/)
+  assert.match(page,/仅展示前 120 条/)
+  assert.ok(!page.includes('Infinity')&&!page.includes('NaN'))
+  const shots=Array.from({length:20},(_,i)=>({id:String(i),local_first:0,
+    local_last:0,edit_in:1,frames:[0]}))
+  writeFileSync(path,JSON.stringify({first:1,last:1,shots}))
+  const crowded=sheet(1,'plan',path)
+  assert.ok(crowded.includes('最多显示前 18 个镜头')&&crowded.includes('镜头重叠 · 190'))
+})
+test('batch sheet associates PNG diagnostics with the owning shot', t=>{
+  const root=sandbox(t),manifest=join(root,'cut.json')
+  mkdirSync(join(root,'A'))
+  writeFileSync(join(root,'A','1.png'),sample(8))
+  writeFileSync(manifest,JSON.stringify({first:1,last:1,shots:[
+    {id:'A',local_first:1,local_last:1,edit_in:1,frames:[]}]}))
+  const page=sheet(1,'batch',root,manifest,'2','1','16','2')
+  assert.ok(page.includes('文件异常 · 1')&&page.includes('1.png'))
+  assert.ok(!page.includes(root)&&!page.includes('缺帧映射 · 1'))
+})

@@ -1,17 +1,20 @@
 #!/usr/bin/env node
 // Node owns local I/O. All timeline and PNG decisions are made by MoonBit.
+import { html } from './sheet.mjs'
 import { openSync, closeSync, readSync, lstatSync, fstatSync, constants,
   opendirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const usage = [
-  "ReelCheck 0.4 | offline preflight",
+  "ReelCheck 0.5 | offline preflight",
   "  moon build --target js",
   "  node reelcheck.mjs demo",
   "  node reelcheck.mjs plan handoff.json",
   "  node reelcheck.mjs frames DIR FIRST LAST WIDTH HEIGHT DEPTH COLOR [INTERLACE]",
   "  node reelcheck.mjs batch ROOT roster.json WIDTH HEIGHT DEPTH COLOR [INTERLACE]",
+  "  node reelcheck.mjs --html demo > handoff.html",
+  "Prefix demo, plan, frames or batch with --html for an offline report.",
   "Use a dedicated folder. Examples: 1.png, take_0001.png, shot.-0001.png.",
   "COLOR: 0 gray, 2 RGB, 3 indexed, 4 gray + alpha, 6 RGBA. INTERLACE defaults to 0.",
   "Only the first 33 bytes of each PNG are checked. No pixel decoding.",
@@ -233,13 +236,16 @@ async function main(argv) {
   return invalid('usage')
 }
 
+const args = process.argv.slice(2)
+const asHtml = args[0] === '--html'
+if (asHtml) args.shift()
+function send(report) {
+  process.exitCode = report.status
+  console.log(asHtml ? html(report) : JSON.stringify(report, null, 2))
+}
 try {
-  const report = await main(process.argv.slice(2))
-  if (report) {
-    process.exitCode = report.status
-    console.log(JSON.stringify(report, null, 2))
-  }
+  const report = await main(args)
+  if (report) send(report)
 } catch {
-  console.log(JSON.stringify(invalid('unexpected_error')))
-  process.exitCode = 2
+  send(invalid('unexpected_error'))
 }
