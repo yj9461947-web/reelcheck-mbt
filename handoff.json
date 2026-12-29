@@ -1,0 +1,28 @@
+{
+  "first": 100,
+  "last": 105,
+  "shots": [
+    {
+      "id": "A",
+      "local_first": 1,
+      "local_last": 3,
+      "edit_in": 100,
+      "frames": [
+        2,
+        3,
+        1
+      ]
+    },
+    {
+      "id": "B",
+      "local_first": 1,
+      "local_last": 3,
+      "edit_in": 102,
+      "frames": [
+        1,
+        2,
+        3
+      ]
+    }
+  ]
+}
