@@ -9,6 +9,13 @@ priv struct Plan {
 }
 
 ///|
+#derive(FromJson)
+priv struct BatchConfig {
+  batch_size : Int32
+  max_jobs : Int32
+}
+
+///|
 fn invalid(reason : String) -> String {
   let doc : Json = { "status": 2, "error": @json.to_json(reason) }
   doc.stringify()
@@ -30,7 +37,20 @@ pub fn report_plan(text : String) -> String {
   let doc = @json.parse(text, reject_duplicate_keys=true) catch {
     _ => return invalid("invalid_json")
   }
-  if !shape(doc, ["first", "last", "shots"]) {
+  let config : BatchConfig? = if shape(doc, [
+      "first", "last", "shots", "worklist",
+    ]) {
+    guard doc is { "worklist": cfg, .. } &&
+      shape(cfg, ["batch_size", "max_jobs"]) else {
+      return invalid("invalid_worklist_fields")
+    }
+    let spec : BatchConfig = @json.from_json(cfg) catch {
+      _ => return invalid("invalid_worklist_types")
+    }
+    Some(spec)
+  } else if shape(doc, ["first", "last", "shots"]) {
+    None
+  } else {
     return invalid("invalid_plan_fields")
   }
   if doc is { "shots": Array(entries), .. } {
@@ -61,12 +81,18 @@ pub fn report_plan(text : String) -> String {
     Err(why) => invalid(why)
     Ok(timeline) => {
       let status = if timeline.is_clean() { 0 } else { 1 }
-      let result : Json = {
+      let base : Json = {
         "status": @json.to_json(status),
         "scope": "numbers_and_edit",
         "timeline": @json.to_json(timeline),
       }
-      result.stringify()
+      if config is Some(spec) && base is Object(fields) {
+        match split_missing(timeline, spec.batch_size, spec.max_jobs) {
+          Err(why) => return invalid(why)
+          Ok(jobs) => fields["worklist"] = @json.to_json(jobs)
+        }
+      }
+      base.stringify()
     }
   }
 }

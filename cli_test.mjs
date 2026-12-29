@@ -153,3 +153,32 @@ test('bounded adapter rejects pathological reports before generating every pair'
   assert.equal(check([{...base, unrecognized:true}]).error, 'invalid_shot_fields')
   assert.equal(check([{...base, id:'雪'}]).status, 0)
 })
+
+test('bounded worklist covers holes in local and edit coordinates only after approval of numbering', t => {
+  const dir = sandbox(t)
+  const example = fileURLToPath(new URL('./pickup.json', import.meta.url))
+  const sample = JSON.parse(readFileSync(example, 'utf8'))
+  const report = run(1, 'plan', example)
+  assert.deepEqual(report.worklist, {
+    holds: [], frames: '5', jobs: [
+      {id: 'A', source: {first:-2,last:-1},edit:{first:100,last:101}},
+      {id: 'A', source: {first: 0,last:0},edit:{first:102,last:102}},
+      {id: 'B', source: {first:51,last:52},edit:{first:106,last:107}}
+    ]
+  })
+  const file = join(dir,'input.json')
+  for (const config of [null, {batch_size: 2}, {batch_size: 0,max_jobs: 3},
+    {batch_size: '2',max_jobs: 3}, {batch_size: 2,max_jobs: 2},
+    {batch_size: 2,max_jobs: 3,unknown: 0}]) {
+    writeFileSync(file, JSON.stringify({...sample,worklist: config}))
+    run(2,'plan',file)
+  }
+  sample.shots[0].frames.push(2)
+  writeFileSync(file, JSON.stringify(sample))
+  const held = run(1, 'plan', file)
+  assert.deepEqual(held.worklist,{holds:['duplicate_source'],frames:'0',jobs:[]})
+  sample.shots[0].frames = [-2,-1,0,1,2,3]
+  sample.shots[1].frames = [51,52]
+  writeFileSync(file, JSON.stringify(sample))
+  assert.deepEqual(run(0,'plan',file).worklist,{holds:[],frames:'0',jobs:[]})
+})

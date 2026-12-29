@@ -1,0 +1,28 @@
+{
+  "first": 100,
+  "last": 107,
+  "shots": [
+    {
+      "id": "A",
+      "local_first": -2,
+      "local_last": 3,
+      "edit_in": 100,
+      "frames": [
+        3,
+        1,
+        2
+      ]
+    },
+    {
+      "id": "B",
+      "local_first": 51,
+      "local_last": 52,
+      "edit_in": 106,
+      "frames": []
+    }
+  ],
+  "worklist": {
+    "batch_size": 2,
+    "max_jobs": 3
+  }
+}
