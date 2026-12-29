@@ -1,6 +1,6 @@
 ///|
 /// One independent render range. local_first maps directly to edit_in.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson, FromJson)
 pub(all) struct Shot {
   id : String
   local_first : Int32
@@ -11,7 +11,7 @@ pub(all) struct Shot {
 
 ///|
 /// The scheduled span and the received files answer different questions.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct ShotReport {
   id : String
   edit : Gap
@@ -20,7 +20,7 @@ pub(all) struct ShotReport {
 
 ///|
 /// Each record represents one unordered pair of shots, even in a three-way collision.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct Overlap {
   a : String
   b : String
@@ -29,7 +29,7 @@ pub(all) struct Overlap {
 
 ///|
 /// A stretch of scheduled frames outside the requested programme.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct Overrun {
   id : String
   edit : Gap
@@ -37,7 +37,7 @@ pub(all) struct Overrun {
 
 ///|
 /// Rerender only the indicated source range. edit is its position in the cut.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct Repair {
   id : String
   source : Gap
@@ -46,7 +46,7 @@ pub(all) struct Repair {
 
 ///|
 /// gaps describe missing editorial assignments. repairs describe missing files.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct Timeline {
   shots : Array[ShotReport]
   gaps : Array[Gap]

@@ -1,6 +1,6 @@
 ///|
 /// An inclusive run of missing frame numbers, in ascending order.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct Gap {
   first : Int32
   last : Int32
@@ -8,7 +8,7 @@ pub(all) struct Gap {
 
 ///|
 /// A repeated frame number and its total occurrences in the input.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct Copies {
   frame : Int32
   count : Int32
@@ -17,7 +17,7 @@ pub(all) struct Copies {
 ///|
 /// Values outside the requested span are retained, including repeated values.
 /// The repeated list concerns expected frames only. All arrays are sorted.
-#derive(Eq, Debug)
+#derive(Eq, Debug, ToJson)
 pub(all) struct Coverage {
   expected : Int64
   present : Int64
