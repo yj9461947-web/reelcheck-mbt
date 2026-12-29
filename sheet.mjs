@@ -126,6 +126,7 @@ function body(r) {
     metric('镜头数',list.length)+metric('应有帧数',sum('expected'))+metric('不同的范围内帧号',sum('present'))+
     metric('缺帧数',missing,missing>0)+'</div>'
   if (r.expected) {
+    if (r.prefix) s+='<p>帧名前缀必须完全匹配 '+field(r.prefix)+'，其他 PNG 也会列入问题表。</p>'
     const e=r.expected
     s+='<p>'+e.width+' × '+e.height+' · '+e.depth+' 位 · 颜色类型 '+e.color+
       (e.interlaced?' · Adam7':' · 非隔行')+' · '+r.inspected+' / '+r.png_entries+' 个文件已读取</p>'

@@ -61,6 +61,19 @@ node reelcheck.mjs frames DIR 1 120 1280 720 16 2 0
 - 每张只读前 33 字节，验证签名、IHDR 长度、类型、CRC 与格式约束。读到的编号文件即使帧头损坏，也会计入 `coverage`，另记入 `failures`。请同时查看两处。此检查不解压像素，不验证后续块，无法发现所有截断、黑帧或重复画面。
 - Node.js 处理目录和读取。MoonBit 完成帧号、剪辑、帧头和报告判定。依据 [PNG 规范](https://www.w3.org/TR/png-3/) 和 [MoonBit 导出接口](https://docs.moonbitlang.com/en/stable/language/attributes.html)。
 
+### 紧贴编号的帧名前缀
+
+有的渲染器导出 `P0001.png`。默认规则只接受单独的帧号或用点、下划线分隔的编号，因此不会将 `take12.png` 猜成第 12 帧。确定命名规则后可以指定精确前缀。
+
+```sh
+node reelcheck.mjs --prefix P frames preview 1 24 640 360 16 2
+node reelcheck.mjs --html --prefix P batch ROOT roster.json 640 360 16 2 > review.html
+```
+
+前缀按大小写精确匹配，首字符为英文字母，总长 1 至 32 个字符，其余可用英文字母、数字、短横线或下划线。去掉前缀后要求有符号或无符号的十进制帧号，加 PNG 扩展名。负号表示负帧，正帧省略加号。以短横线结尾的前缀会消耗该短横线，例如指定 `F-` 后 `F-1.png` 表示第 1 帧，`F--1.png` 表示第 −1 帧。
+
+同目录其他 PNG 仍会报告名称不符。比如指定 `P`，`p2.png` 会报错，不能把它当作第 2 帧补缺。多目录模式对所有镜头使用同一个前缀。HTML 开关放在前缀开关前面。
+
 ### 一次核对多个实拍或渲染文件夹
 
 ```sh
@@ -139,6 +152,8 @@ test "cut handoff" {
 详细目标、场景和验收方法见 [项目申报书](PROPOSAL.md)。编号齐全只说明清单满足范围约束，无法证明画面内容正确或文件完整。
 
 ## English
+
+For compact filenames like P0001.png, pass --prefix P before frames or batch. A mismatching PNG is reported as a defect and cannot fill a gap.
 
 Prefix any CLI subcommand with `--html` to produce a printable, offline Chinese report instead of JSON. Exit codes are unchanged. Tables disclose display truncation. Keep filenames private.
 

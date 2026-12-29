@@ -339,3 +339,45 @@ test('batch sheet associates PNG diagnostics with the owning shot', t=>{
   assert.ok(page.includes('文件异常 · 1')&&page.includes('1.png'))
   assert.ok(!page.includes(root)&&!page.includes('缺帧映射 · 1'))
 })
+
+test('literal frame prefix is opt in and mismatches never cover gaps', t => {
+  const dir=sandbox(t)
+  for(const name of ['P0001.png','P01.PNG','p2.png','other_2.png','P3.png'])
+    writeFileSync(join(dir,name),sample())
+  const args=frameArgs(dir)
+  assert.equal(run(1,...args).inspected,1)
+  const r=run(1,'--prefix','P',...args)
+  assert.equal(r.inspected,3)
+  assert.equal(r.png_entries,5)
+  assert.deepEqual(r.coverage.repeated,[{frame:1,count:2}])
+  assert.deepEqual(r.coverage.missing,[{first:2,last:2}])
+  assert.deepEqual(r.failures.map(f=>f.file),['other_2.png','p2.png'])
+  assert.match(sheet(1,'--prefix','P',...args),/帧名前缀必须完全匹配/)
+})
+
+test('a final literal dash and a minus sign are distinct', t=>{
+  const dir=sandbox(t)
+  for(const file of ['F--1.png','F-00.png','F-0001.png'])
+    writeFileSync(join(dir,file),sample())
+  const r=run(0,'--prefix','F-',...frameArgs(dir,-1,1))
+  assert.equal(r.prefix,'F-')
+  assert.equal(r.inspected,3)
+  assert.equal(r.coverage.present,'3')
+})
+
+test('strict prefix is uniform across shot folders and preserves edit mapping',t=>{
+  const {root,file,put}=makeBatch(t)
+  for(const id of ['A','B'])for(let i=1;i<4;i++)put(id,(id==='B'&&i===2?'R':'Cam2_')+i)
+  const r=run(1,'--prefix','Cam2_','batch',root,file,'2','1','16','2')
+  assert.equal(r.inspected,5)
+  assert.equal(r.prefix,'Cam2_')
+  assert.equal(r.folders[1].failures[0].file,'R2.png')
+  assert.deepEqual(r.timeline.repairs,[{id:'B',source:{first:2,last:2},edit:{first:104,last:104}}])
+})
+
+test('malformed prefixes fail before opening the input path',t=>{
+  for(const p of ['','../','*','A.*','1A','A'.repeat(33)])
+    assert.equal(run(2,'--prefix',p,...frameArgs('missing')).error,'invalid_prefix')
+  assert.equal(run(2,'--prefix','P','demo').error,'prefix_requires_folder_mode')
+  assert.equal(run(2,'--prefix').error,'invalid_prefix')
+})

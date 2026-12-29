@@ -7,13 +7,15 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const usage = [
-  "ReelCheck 0.5 | offline preflight",
+  "ReelCheck 0.6 | offline preflight",
   "  moon build --target js",
   "  node reelcheck.mjs demo",
   "  node reelcheck.mjs plan handoff.json",
   "  node reelcheck.mjs frames DIR FIRST LAST WIDTH HEIGHT DEPTH COLOR [INTERLACE]",
   "  node reelcheck.mjs batch ROOT roster.json WIDTH HEIGHT DEPTH COLOR [INTERLACE]",
   "  node reelcheck.mjs --html demo > handoff.html",
+  "  node reelcheck.mjs --html --prefix P frames DIR 1 24 640 360 16 2",
+  "Use --prefix TEXT on frames or batch for exactly TEXT + signed digits + .png.",
   "Prefix demo, plan, frames or batch with --html for an offline report.",
   "Use a dedicated folder. Examples: 1.png, take_0001.png, shot.-0001.png.",
   "COLOR: 0 gray, 2 RGB, 3 indexed, 4 gray + alpha, 6 RGBA. INTERLACE defaults to 0.",
@@ -88,7 +90,19 @@ function listPng(root) {
   return entries.sort()
 }
 
-function runFrames(api, args, received = null, allowance = Infinity) {
+// An explicit prefix changes the accepted grammar, never the set of listed PNGs.
+// Prefixes are literal and case-sensitive. The extension stays case-insensitive.
+function frameNumber(name, prefix) {
+  let token
+  if (prefix == null) {
+    token = /^(?:.+[._])?(-?\d{1,10})\.png$/i.exec(name)?.[1]
+  } else if (name.startsWith(prefix)) {
+    token = /^(-?\d{1,10})\.png$/i.exec(name.slice(prefix.length))?.[1]
+  }
+  return token == null ? null : number(token)
+}
+
+function runFrames(api, args, prefix, received = null, allowance = Infinity) {
   if (args.length !== 7 && args.length !== 8) return invalid('usage')
   const [dir, ...spec] = args
   const ns = spec.map(number)
@@ -110,8 +124,7 @@ function runFrames(api, args, received = null, allowance = Infinity) {
   const frames = received ?? []
   const failures = []
   for (const file of files) {
-    const match = /^(?:.+[._])?(-?\d{1,10})\.png$/i.exec(file)
-    const id = match ? number(match[1]) : null
+    const id = frameNumber(file, prefix)
     if (id === null) {
       failures.push({ file, error: 'unrecognized_frame_name' })
       continue
@@ -135,7 +148,7 @@ function runFrames(api, args, received = null, allowance = Infinity) {
   if (coverageReport.status === 2) return coverageReport
   return {
     status: failures.length || coverageReport.status !== 0 ? 1 : 0,
-    scope: 'numbered_files_and_ihdr_only', expected, png_entries: files.length,
+    scope: 'numbered_files_and_ihdr_only', expected, prefix, png_entries: files.length,
     inspected: frames.length, coverage: coverageReport.timeline.shots[0].coverage,
     failures
   }
@@ -160,7 +173,7 @@ function folderNames(root) {
   return names
 }
 
-function batch(api, args) {
+function batch(api, args, prefix) {
   if (args.length !== 6 && args.length !== 7) return invalid('usage')
   const [root, manifest, ...spec] = args
   const source = loadPlan(manifest)
@@ -195,7 +208,7 @@ function batch(api, args) {
   for (const row of plan.shots) {
     const {id,local_first,local_last} = row
     const result = runFrames(api, [join(root,id), String(local_first),
-      String(local_last), ...spec], row.frames, 60000 - count)
+      String(local_last), ...spec], prefix, row.frames, 60000 - count)
     if (result.status === 2) return {...result,id}
     count += result.png_entries
     total += result.inspected
@@ -209,12 +222,20 @@ function batch(api, args) {
   return {
     status:Math.max(status,audited.status),
     scope:'shot_folders_and_edit_and_ihdr_only',
-    expected, png_entries:count, inspected:total, timeline:audited.timeline,
+    expected, prefix, png_entries:count, inspected:total, timeline:audited.timeline,
     folders:audited.timeline.shots.map(s=>manifestOrder.get(s.id))
   }
 }
 
 async function main(argv) {
+  let prefix
+  if (argv[0] === '--prefix') {
+    prefix = argv[1]
+    if (!prefix || !/^[A-Za-z][A-Za-z0-9_-]{0,31}$/.test(prefix))
+      return invalid('invalid_prefix')
+    argv = argv.slice(2)
+    if (!['frames', 'batch'].includes(argv[0])) return invalid('prefix_requires_folder_mode')
+  }
   const [mode, ...args] = argv
   if (mode === '--help' || mode === '-h') {
     console.log(usage)
@@ -231,8 +252,8 @@ async function main(argv) {
     return runPlan(api, path)
   }
   if (mode === 'plan' && args.length === 1) return runPlan(api, args[0])
-  if (mode === 'batch') return batch(api, args)
-  if (mode === 'frames') return runFrames(api, args)
+  if (mode === 'batch') return batch(api, args, prefix)
+  if (mode === 'frames') return runFrames(api, args, prefix)
   return invalid('usage')
 }
 
