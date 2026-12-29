@@ -1,0 +1,14 @@
+{
+  "name": "reelcheck-mbt",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "moon build --target js",
+    "test": "moon check --deny-warn && moon test --target wasm-gc --deny-warn && moon test --target js --deny-warn && moon build --target js && node --test cli_test.mjs"
+  },
+  "license": "MIT"
+}
